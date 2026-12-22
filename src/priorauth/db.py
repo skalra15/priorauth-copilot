@@ -83,6 +83,18 @@ CREATE TABLE IF NOT EXISTS llm_cache (
 # CREATE INDEX IF NOT EXISTS) is valid in both dialects unchanged.
 _SCHEMA_POSTGRES = SCHEMA.replace("DEFAULT (datetime('now'))", "DEFAULT CURRENT_TIMESTAMP")
 
+# Supabase serves every table in the public schema through an auto-generated
+# REST API. With row-level security off, anyone holding the project's public
+# anon key could read, edit, or delete these tables through it. The app never
+# uses that API: it connects to Postgres directly as the tables' owner, which
+# RLS doesn't restrict. So RLS goes on with no policies, which closes the REST
+# API and leaves the backend unaffected. Derived from SCHEMA so a new table
+# can't be added without it.
+POSTGRES_TABLES = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", SCHEMA)
+_SCHEMA_POSTGRES += "\n".join(
+    f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;" for table in POSTGRES_TABLES
+)
+
 _QMARK_RE = re.compile(r"\?")
 
 
